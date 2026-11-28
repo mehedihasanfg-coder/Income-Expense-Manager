@@ -169,7 +169,7 @@ function updateMoneyCategoryFields(){
 $('mCategory').onchange=updateMoneyCategoryFields;
 $('mPersonMobile').addEventListener('input',e=>{e.target.value=formatMobile(e.target.value)});
 function findMoneyCustomer(){
- $('mSearchMessage').hidden=false;activeMoneyMobile='';activeMoneyJob='';
+ $('mSearchMessage').hidden=false;activeMoneyMobile='';activeMoneyJob='';$('mTypeCard').hidden=true;$('mType').value='';updateMoneyTypeFields();
  const mobile=digits($('mSearchMobile').value);
  if(!validMobile(mobile)){ $('mSearchMessage').textContent='Enter a valid saved 11-digit customer mobile number.';$('mAllTransactionsCard').hidden=true;$('mCustomerCard').hidden=true;$('mJobPicker').hidden=true;$('mJobWorkspace').hidden=true;return}
  const c=db.customers.find(x=>digits(x.mobile)===mobile);
@@ -187,13 +187,13 @@ function findMoneyCustomer(){
 $('mSearchBtn').onclick=findMoneyCustomer;
 $('mSearchMobile').addEventListener('input',e=>{e.target.value=formatMobile(e.target.value)});
 $('mSearchMobile').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();findMoneyCustomer()}};
-function updateMoneyTypeFields(){const type=$('mType').value;$('mIncomeCard').hidden=type!=='Income';$('mExpenseListCard').hidden=type!=='Expense';$('mExpenseCard').hidden=type!=='Expense';}
+function updateMoneyTypeFields(){const type=$('mType').value,hasJob=!!db.works.find(w=>w.recordNo===activeMoneyJob);$('mIncomeCard').hidden=!(hasJob&&type==='Income');$('mExpenseListCard').hidden=!(hasJob&&type==='Expense');$('mExpenseCard').hidden=!(hasJob&&type==='Expense');}
 $('mType').onchange=updateMoneyTypeFields;
 function showMoneyJob(){
  const no=$('mJobSelect').value,w=db.works.find(x=>x.recordNo===no);
  activeMoneyJob=no;
  if(!w){$('mJobWorkspace').hidden=true;return}
- $('mJobWorkspace').hidden=false;$('mType').value='';updateMoneyTypeFields();
+ $('mJobWorkspace').hidden=false;updateMoneyTypeFields();
  const paid=Number(w.totalPayingAmount)||0,contact=Number(w.contactAmount)||0;
  $('mJobDetails').innerHTML='<strong>'+esc(w.recordNo)+' · '+esc(w.category||'')+'</strong><div class="meta">Customer: '+esc(w.customer)+' ('+esc(formatMobile(w.id))+')<br>Job Description: '+esc(w.description||'—')+'<br>Status: '+esc(w.status||'—')+'<br>Contact Amount: '+money(contact)+'</div>';
  const parts=[['1st Pay',w.amount],['2nd Pay',w.amount2],['3rd Pay',w.amount3],['4th Pay',w.amount4],['Final Pay',w.amount5]].map(([label,v])=>Number(v)>0?(label+': '+money(v)):null).filter(Boolean);
