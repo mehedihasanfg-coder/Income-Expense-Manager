@@ -133,7 +133,7 @@ function render(){
  const rem=reminders();
  const cs=db.customers;
  $('customerList').innerHTML=cs.length?cs.map(c=>item(esc(c.name)+' · '+esc(c.mobile),'Qut.: '+esc(c.qty||'—'),act('cedit',digits(c.mobile),'Edit')+act('cdel',digits(c.mobile),'Delete','danger'))).join(''):'<div class="empty">No customer records yet.</div>';
- const jobIncome=db.works.flatMap(w=>{
+ const jobIncome=db.works.filter(w=>w.incomeEnabled!==false).flatMap(w=>{
  const mobile=digits(w.id), stages=[['1st Pay',w.amount],['2nd Pay',w.amount2],['3rd Pay',w.amount3],['4th Pay',w.amount4],['Final Pay',w.amount5]];
  return stages.filter(([,v])=>Number(v)>0).map(([stage,v],i)=>({id:'JOBINC-'+w.recordNo+'-'+i,type:'Income',amount:Number(v),category:w.category||'Job Payment',jobRecordNo:w.recordNo,customerMobile:mobile,date:w.received||'',description:stage+' · '+(w.description||'')}));
 });
@@ -192,7 +192,7 @@ function findMoneyCustomer(){
 $('mSearchBtn').onclick=findMoneyCustomer;
 $('mSearchMobile').addEventListener('input',e=>{e.target.value=formatMobile(e.target.value)});
 $('mSearchMobile').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();findMoneyCustomer()}};
-function updateMoneyTypeFields(){const type=$('mType').value,hasJob=!!db.works.find(w=>w.recordNo===activeMoneyJob);$('mIncomeCard').hidden=!(hasJob&&type==='Income');$('mExpenseListCard').hidden=!(hasJob&&type==='Expense');$('mExpenseCard').hidden=!(hasJob&&type==='Expense');}
+function updateMoneyTypeFields(){const type=$('mType').value,w=db.works.find(w=>w.recordNo===activeMoneyJob),hasJob=!!w;$('mIncomeCard').hidden=!(hasJob&&w.incomeEnabled!==false&&type==='Income');$('mExpenseListCard').hidden=!(hasJob&&w.expenseEnabled!==false&&type==='Expense');$('mExpenseCard').hidden=!(hasJob&&w.expenseEnabled!==false&&type==='Expense');}
 $('mType').onchange=updateMoneyTypeFields;
 function showMoneyJob(){
  const no=$('mJobSelect').value,w=db.works.find(x=>x.recordNo===no);
@@ -215,6 +215,7 @@ $('moneyForm').onsubmit=e=>{
  e.preventDefault();
  const w=db.works.find(x=>x.recordNo===activeMoneyJob);
  if(!w){alert('Search a customer and select a Job Record first.');return}
+ if(w.expenseEnabled===false){alert('Expense is not enabled for this Job Record. Edit the Job Record and check Expense first.');return}
  const cat=$('mCategory').value;
  if(!cat){alert('Please select a Category.');$('mCategory').focus();return}
  const personName=$('mPersonName').value.trim(),personMobile=formatMobile($('mPersonMobile').value);
