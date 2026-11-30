@@ -21,11 +21,12 @@ function load(){
    const stage=w.eip||'1st Pay',legacyNo=stage==='2nd Pay'?2:stage==='3rd Pay'?3:stage==='4th Pay'?4:stage==='Final Pay'?5:1;
    const amounts=[w.amount??'',w.amount2??'',w.amount3??'',w.amount4??'',w.amount5??''];
    if(w.paymentSchema!==2){amounts.fill('');amounts[legacyNo-1]=w.amount??'';}
+   const dates=[w.paymentDate1||w.received||'',w.paymentDate2||'',w.paymentDate3||'',w.paymentDate4||'',w.paymentDate5||''];
    const total=amounts.reduce((sum,v)=>sum+(Number(v)||0),0);
    let recordNo=w.recordNo;
    if(!recordNo||usedRecordNos.has(recordNo))recordNo='JOB-'+Date.now().toString(36).toUpperCase()+'-'+(++jobSeq);
    usedRecordNos.add(recordNo);
-   return {...w,incomeEnabled:w.incomeEnabled!==false,expenseEnabled:w.expenseEnabled!==false,recordNo,paymentSchema:2,mutationApplicationNo:w.mutationApplicationNo||'',caseNo:w.caseNo||'',investigationDate:w.investigationDate||'',rorNo:w.rorNo||'',mousaNo:w.mousaNo||'',amount:amounts[0],amount2:amounts[1],amount3:amounts[2],amount4:amounts[3],amount5:amounts[4],totalPayingAmount:total};
+   return {...w,incomeEnabled:w.incomeEnabled!==false,expenseEnabled:w.expenseEnabled!==false,recordNo,paymentSchema:3,paymentDate1:dates[0],paymentDate2:dates[1],paymentDate3:dates[2],paymentDate4:dates[3],paymentDate5:dates[4],mutationApplicationNo:w.mutationApplicationNo||'',caseNo:w.caseNo||'',investigationDate:w.investigationDate||'',rorNo:w.rorNo||'',mousaNo:w.mousaNo||'',amount:amounts[0],amount2:amounts[1],amount3:amounts[2],amount4:amounts[3],amount5:amounts[4],totalPayingAmount:total};
   });
   localStorage.setItem('iem-db',JSON.stringify(data));
   return data;
@@ -60,7 +61,7 @@ function paymentInput(id){
  field.addEventListener('input',()=>{const raw=amountDigits(field.value);const [whole,decimal]=raw.split('.');field.value=whole.replace(/\B(?=(\d{2})+(\d{1})?$)/g,',')+(decimal!==undefined?'.'+decimal:'');updatePaymentTotal()});
  field.addEventListener('blur',()=>{field.value=formatTaka(field.value);updatePaymentTotal()});
 }
-['wContactAmount','wAmount'].forEach(paymentInput);
+['wContactAmount'].forEach(paymentInput);
 $('wPaymentPersonMobile').addEventListener('input',e=>{e.target.value=formatMobile(e.target.value)});
 function updateJobTransactionLocks(changed){
  const income=$('wIncomeEnabled'),expense=$('wExpenseEnabled');
@@ -74,22 +75,16 @@ $('wIncomeEnabled').addEventListener('change',()=>updateJobTransactionLocks('inc
 $('wExpenseEnabled').addEventListener('change',()=>updateJobTransactionLocks('expense'));
 function updatePaymentFields(){
  const stage=$('wEip').value;
- const count=stage==='2nd Pay'?2:stage==='3rd Pay'?3:stage==='4th Pay'?4:stage==='Final Pay'?5:1;
- const names=['2nd','3rd','4th','Final'];
+ const count=stage==='1st Pay'?1:stage==='2nd Pay'?2:stage==='3rd Pay'?3:stage==='4th Pay'?4:stage==='Final Pay'?5:0;
  const container=$('wExtraPaymentFields');
  if(!container.dataset.built){
-  container.innerHTML=names.map((name,index)=>'<div class="payment-extra" id="paymentRow'+(index+2)+'"><div class="field"><label>'+name+' Amount</label><input id="wAmount'+(index+2)+'" class="job-money" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"></div></div>').join('');
-  names.forEach((name,index)=>paymentInput('wAmount'+(index+2)));
+  const names=['1st','2nd','3rd','4th','Final'];
+  container.innerHTML=names.map((name,index)=>'<div class="payment-pair" id="paymentRow'+(index+1)+'"><div class="field"><label>'+name+' Pay Date</label><input id="wPaymentDate'+(index+1)+'" type="date"></div><div class="field"><label>'+name+' Pay Amount</label><input id="wAmount'+(index+1)+'" class="job-money" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"></div></div>').join('');
+  names.forEach((name,index)=>paymentInput('wAmount'+(index+1)));
   container.dataset.built='1';
  }
- container.hidden=count===1;
- container.style.display=count===1?'none':'block';
- for(let n=2;n<=5;n++){
-  const row=$('paymentRow'+n);
-  const visible=n<=count;
-  row.hidden=!visible;
-  row.style.display=visible?'block':'none';
- }
+ container.hidden=count===0;container.style.display=count===0?'none':'block';
+ for(let n=1;n<=5;n++){const row=$('paymentRow'+n),visible=n<=count;row.hidden=!visible;row.style.display=visible?'grid':'none'}
 }
 function updateJobCategoryFields(){
  const cat=$('wCategory').value;
@@ -139,14 +134,14 @@ function render(){
  $('entryCount').textContent=dashboardJobs('Entry Level').length;$('appliedCount').textContent=dashboardJobs('Applied').length;$('approvedCount').textContent=dashboardJobs('Approved/DCR').length;$('handoverCount').textContent=dashboardJobs('Handover').length;
  renderDashboardJobResults();
  const now=new Date(),week=new Date(now);week.setDate(now.getDate()-6);const weekStart=[week.getFullYear(),String(week.getMonth()+1).padStart(2,'0'),String(week.getDate()).padStart(2,'0')].join('-'),month=today().slice(0,7);
- const sum=(type,fn)=>type==='Income'?db.money.filter(x=>x.type==='Income'&&fn(x)).reduce((a,x)=>a+x.amount,0)+db.works.filter(w=>fn({date:w.received||''})).reduce((a,w)=>a+(Number(w.totalPayingAmount)||0),0):db.money.filter(x=>x.type===type&&fn(x)).reduce((a,x)=>a+x.amount,0);
+ const sum=(type,fn)=>type==='Income'?db.money.filter(x=>x.type==='Income'&&fn(x)).reduce((a,x)=>a+x.amount,0)+db.works.filter(w=>w.incomeEnabled!==false).reduce((a,w)=>a+[1,2,3,4,5].reduce((v,n)=>v+(fn({date:w['paymentDate'+n]||(n===1?w.received||'':'')})?Number(w['amount'+(n===1?'':n)]||0):0),0),0):db.money.filter(x=>x.type===type&&fn(x)).reduce((a,x)=>a+x.amount,0);
  $('periodSummary').innerHTML='<div class="period-row"><span class="period-icon">▦</span><div class="period-copy"><strong>Last 7 days</strong><span><b class="income">Income: '+money(sum('Income',x=>x.date>=weekStart))+'</b> &nbsp; · &nbsp; <b class="expense">Expense: '+money(sum('Expense',x=>x.date>=weekStart))+'</b></span></div><span class="hero-arrow" style="color:var(--muted)">›</span></div><div class="period-row"><span class="period-icon">▣</span><div class="period-copy"><strong>This month</strong><span><b class="income">Income: '+money(sum('Income',x=>x.date.startsWith(month)))+'</b> &nbsp; · &nbsp; <b class="expense">Expense: '+money(sum('Expense',x=>x.date.startsWith(month)))+'</b></span></div><span class="hero-arrow" style="color:var(--muted)">›</span></div>';
  const rem=reminders();
  const cs=db.customers;
  $('customerList').innerHTML=cs.length?cs.map(c=>item(esc(c.name)+' · '+esc(c.mobile),'Qut.: '+esc(c.qty||'—'),act('cedit',digits(c.mobile),'Edit')+act('cdel',digits(c.mobile),'Delete','danger'))).join(''):'<div class="empty">No customer records yet.</div>';
  const jobIncome=db.works.filter(w=>w.incomeEnabled!==false).flatMap(w=>{
- const mobile=digits(w.id), stages=[['1st Pay',w.amount],['2nd Pay',w.amount2],['3rd Pay',w.amount3],['4th Pay',w.amount4],['Final Pay',w.amount5]];
- return stages.filter(([,v])=>Number(v)>0).map(([stage,v],i)=>({id:'JOBINC-'+w.recordNo+'-'+i,type:'Income',amount:Number(v),category:w.category||'Job Payment',jobRecordNo:w.recordNo,customerMobile:mobile,date:w.received||'',description:stage+' · '+(w.description||'')}));
+ const mobile=digits(w.id), stages=[['1st Pay',w.amount,w.paymentDate1],['2nd Pay',w.amount2,w.paymentDate2],['3rd Pay',w.amount3,w.paymentDate3],['4th Pay',w.amount4,w.paymentDate4],['Final Pay',w.amount5,w.paymentDate5]];
+ return stages.filter(([,v])=>Number(v)>0).map(([stage,v,date],i)=>({id:'JOBINC-'+w.recordNo+'-'+i,type:'Income',amount:Number(v),category:w.category||'Job Payment',jobRecordNo:w.recordNo,customerMobile:mobile,date:date||(i===0?w.received||'':''),description:stage+' · '+(w.description||'')}));
 });
  const allMoney=[...db.money,...jobIncome];
  const mf=$('moneyFilter').value,ms=allMoney.filter(x=>(mf==='All'||x.type===mf)&&(!activeMoneyMobile||digits(x.customerMobile)===activeMoneyMobile)).slice().reverse();
@@ -248,19 +243,20 @@ $('customerRequiredOk').onclick=()=>{$('customerRequiredModal').hidden=true;show
 $('workForm').onsubmit=e=>{
  e.preventDefault();const id=digits($('wId').value),customer=customerName(id);
  if(!validMobile(id)||!customer){alert('Select a saved Customer Mobile (ID) first.');return}
- const payments=[1,2,3,4,5].map(n=>amountNumber($(n===1?'wAmount':'wAmount'+n).value));
+ const payments=[1,2,3,4,5].map(n=>amountNumber($('wAmount'+n).value));
+ const paymentDates=[1,2,3,4,5].map(n=>$('wPaymentDate'+n).value);
  const total=payments.reduce((sum,v)=>sum+(Number(v)||0),0);
  const category=$('wCategory').value;
  const existingJob=db.works.find(x=>x.recordNo===($('workEdit').value||$('wRecordNo').value));
- const w={recordNo:$('workEdit').value||$('wRecordNo').value||uid('JOB'),paymentSchema:2,id,customer,qty:$('wQty').value,incomeEnabled:$('wIncomeEnabled').checked,expenseEnabled:$('wExpenseEnabled').checked,paymentPersonName:$('wPaymentPersonName').value.trim(),paymentPersonMobile:digits($('wPaymentPersonMobile').value),purposes:$('wPurposes').value.trim(),category,mutationApplicationNo:category==='Mutation'?$('wMutationNo').value.trim():'',caseNo:['Section (144/145)','Section (150)','S.F Files'].includes(category)?$('wCaseNo').value.trim():'',investigationDate:['Section (144/145)','Section (150)','S.F Files'].includes(category)?$('wInvestigationDate').value:'',rorNo:['CP (ROR)','Draft (ROR)','Search (ROR)','Corr. (ROR)'].includes(category)?$('wRorNo').value.trim():'',mousaNo:['CP (ROR)','Draft (ROR)','Search (ROR)','Corr. (ROR)'].includes(category)?$('wMousaNo').value.trim():'',description:$('wDescription').value.trim(),contactAmount:amountNumber($('wContactAmount').value),received:$('wReceived').value,eip:$('wEip').value,amount:payments[0],amount2:payments[1],amount3:payments[2],amount4:payments[3],amount5:payments[4],deadline:existingJob?existingJob.deadline: '',handover:existingJob?existingJob.handover: '',totalPayingAmount:total,status:$('wStatus').value,reminder:$('wReminder').checked};
+ const w={recordNo:$('workEdit').value||$('wRecordNo').value||uid('JOB'),paymentSchema:3,id,customer,qty:$('wQty').value,incomeEnabled:$('wIncomeEnabled').checked,expenseEnabled:$('wExpenseEnabled').checked,paymentPersonName:$('wPaymentPersonName').value.trim(),paymentPersonMobile:digits($('wPaymentPersonMobile').value),purposes:$('wPurposes').value.trim(),category,mutationApplicationNo:category==='Mutation'?$('wMutationNo').value.trim():'',caseNo:['Section (144/145)','Section (150)','S.F Files'].includes(category)?$('wCaseNo').value.trim():'',investigationDate:['Section (144/145)','Section (150)','S.F Files'].includes(category)?$('wInvestigationDate').value:'',rorNo:['CP (ROR)','Draft (ROR)','Search (ROR)','Corr. (ROR)'].includes(category)?$('wRorNo').value.trim():'',mousaNo:['CP (ROR)','Draft (ROR)','Search (ROR)','Corr. (ROR)'].includes(category)?$('wMousaNo').value.trim():'',description:$('wDescription').value.trim(),contactAmount:amountNumber($('wContactAmount').value),received:paymentDates[0],eip:$('wEip').value,paymentDate1:paymentDates[0],paymentDate2:paymentDates[1],paymentDate3:paymentDates[2],paymentDate4:paymentDates[3],paymentDate5:paymentDates[4],amount:payments[0],amount2:payments[1],amount3:payments[2],amount4:payments[3],amount5:payments[4],deadline:existingJob?existingJob.deadline: '',handover:existingJob?existingJob.handover: '',totalPayingAmount:total,status:$('wStatus').value,reminder:$('wReminder').checked};
  if(!w.description){alert('Enter Job Description.');return}
  if(w.paymentPersonMobile&&!validMobile(w.paymentPersonMobile)){alert('Person Mobile must be 01 followed by 9 digits.');$('wPaymentPersonMobile').focus();return}
  if(w.expenseEnabled&&w.incomeEnabled){alert('Select either Income or Expense for this Job Record, not both.');return}
  $('wRecordNo').value=w.recordNo;
  const i=db.works.findIndex(x=>x.recordNo===w.recordNo);if(i<0)db.works.push(w);else db.works[i]=w;
- clearForm($('workForm'),'workEdit');$('wRecordNo').value=w.recordNo;$('wReceived').value=today();updateJobTransactionLocks();updateJobCategoryFields();updatePaymentFields();updatePaymentTotal();refreshJobOptions();save();
+ clearForm($('workForm'),'workEdit');$('wRecordNo').value=w.recordNo;updateJobTransactionLocks();updateJobCategoryFields();updatePaymentFields();updatePaymentTotal();refreshJobOptions();save();
 };
-$('workClear').onclick=()=>{clearForm($('workForm'),'workEdit');$('wRecordNo').value='';$('wReceived').value=today();$('wReminder').checked=false;$('wIncomeEnabled').checked=false;$('wExpenseEnabled').checked=false;updateJobTransactionLocks();updateJobCategoryFields();updatePaymentFields();updatePaymentTotal();refreshJobOptions()};
+$('workClear').onclick=()=>{clearForm($('workForm'),'workEdit');$('wRecordNo').value='';$('wReminder').checked=false;$('wIncomeEnabled').checked=false;$('wExpenseEnabled').checked=false;updateJobTransactionLocks();updateJobCategoryFields();updatePaymentFields();updatePaymentTotal();refreshJobOptions()};
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-action]');if(!b)return;const {action,id}=b.dataset;
  if(action==='cdel'&&confirm('Delete this customer?'))db.customers=db.customers.filter(x=>digits(x.mobile)!==digits(id));
@@ -272,7 +268,7 @@ document.addEventListener('click',e=>{
   document.querySelector('[data-tab="customers"]').click();
  }
  if(action==='medit'){const x=db.money.find(x=>x.id===id);if(!x)return;if(!x.jobRecordNo){alert('This older transaction is not linked to a Job Record, so it cannot be edited in the new job expense form. You can still delete it or keep it in your records.');return}$('mSearchMobile').value=formatMobile(x.customerMobile);findMoneyCustomer();$('mJobSelect').value=x.jobRecordNo;showMoneyJob();$('mType').value='Expense';updateMoneyTypeFields();$('moneyEdit').value=id;const catSelect=$('mCategory');if(x.category&&!Array.from(catSelect.options).some(o=>o.value===x.category)){const legacy=document.createElement('option');legacy.value=x.category;legacy.textContent='Existing: '+x.category;catSelect.appendChild(legacy)}[['mCategory','category'],['mPersonName','personName'],['mPersonMobile','personMobile'],['mAmount','amount'],['mDate','date'],['mDescription','description'],['mMutationNo','mutationApplicationNo'],['mCaseNo','caseNo'],['mInvestigationDate','investigationDate'],['mRorNo','rorNo'],['mMousaNo','mousaNo']].forEach(([a,k])=>$(a).value=x[k]??'');updateMoneyCategoryFields();document.querySelector('[data-tab="money"]').click()}
- if(action==='wedit'){const w=db.works.find(x=>x.recordNo===id);if(!w)return;$('workEdit').value=w.recordNo;$('wRecordNo').value=w.recordNo;refreshJobOptions(w.id);$('wId').value=digits(w.id);$('wCustomer').value=customerName(w.id)||w.customer;[['wQty','qty'],['wCategory','category'],['wDescription','description'],['wPaymentPersonName','paymentPersonName'],['wPaymentPersonMobile','paymentPersonMobile'],['wPurposes','purposes'],['wReceived','received'],['wEip','eip'],['wDeadline','deadline'],['wHandover','handover'],['wStatus','status'],['wMutationNo','mutationApplicationNo'],['wCaseNo','caseNo'],['wInvestigationDate','investigationDate'],['wRorNo','rorNo'],['wMousaNo','mousaNo']].forEach(([a,k])=>$(a).value=w[k]||'');$('wIncomeEnabled').checked=w.incomeEnabled!==false;$('wExpenseEnabled').checked=w.expenseEnabled!==false;if($('wExpenseEnabled').checked&&$('wIncomeEnabled').checked)$('wIncomeEnabled').checked=false;updateJobTransactionLocks();updateJobCategoryFields();updatePaymentFields();const stage=w.eip||'1st Pay',legacyNo=stage==='2nd Pay'?2:stage==='3rd Pay'?3:stage==='4th Pay'?4:stage==='Final Pay'?5:1;const values=[w.amount??'',w.amount2??'',w.amount3??'',w.amount4??'',w.amount5??''];if(values.every(v=>v===''||v===null||v===undefined))values[legacyNo-1]=w.amount??'';$('wContactAmount').value=formatTaka(w.contactAmount);[1,2,3,4,5].forEach(n=>{const el=$(n===1?'wAmount':'wAmount'+n);if(el)el.value=formatTaka(values[n-1])});$('wReminder').checked=w.reminder===true;updatePaymentTotal();document.querySelector('[data-tab="work"]').click()}
+ if(action==='wedit'){const w=db.works.find(x=>x.recordNo===id);if(!w)return;$('workEdit').value=w.recordNo;$('wRecordNo').value=w.recordNo;refreshJobOptions(w.id);$('wId').value=digits(w.id);$('wCustomer').value=customerName(w.id)||w.customer;[['wQty','qty'],['wCategory','category'],['wDescription','description'],['wPaymentPersonName','paymentPersonName'],['wPaymentPersonMobile','paymentPersonMobile'],['wPurposes','purposes'],['wEip','eip'],['wDeadline','deadline'],['wHandover','handover'],['wStatus','status'],['wMutationNo','mutationApplicationNo'],['wCaseNo','caseNo'],['wInvestigationDate','investigationDate'],['wRorNo','rorNo'],['wMousaNo','mousaNo']].forEach(([a,k])=>$(a).value=w[k]||'');$('wIncomeEnabled').checked=w.incomeEnabled!==false;$('wExpenseEnabled').checked=w.expenseEnabled!==false;if($('wExpenseEnabled').checked&&$('wIncomeEnabled').checked)$('wIncomeEnabled').checked=false;updateJobTransactionLocks();updateJobCategoryFields();updatePaymentFields();const stage=w.eip||'1st Pay',legacyNo=stage==='2nd Pay'?2:stage==='3rd Pay'?3:stage==='4th Pay'?4:stage==='Final Pay'?5:1;const values=[w.amount??'',w.amount2??'',w.amount3??'',w.amount4??'',w.amount5??''];if(values.every(v=>v===''||v===null||v===undefined))values[legacyNo-1]=w.amount??'';$('wContactAmount').value=formatTaka(w.contactAmount);[1,2,3,4,5].forEach(n=>{const el=$('wAmount'+n),date=$('wPaymentDate'+n);if(el)el.value=formatTaka(values[n-1]);if(date)date.value=w['paymentDate'+n]||(n===1?w.received||'':'')});$('wReminder').checked=w.reminder===true;updatePaymentTotal();document.querySelector('[data-tab="work"]').click()}
  if(action==='mdel'&&activeMoneyJob)showMoneyJob();
  save();
 });
@@ -290,8 +286,8 @@ $('moneyCsvBtn').onclick=()=>downloadCsv('Income & Expense.csv',
  ['Record ID','Type','Job Record No.','Category','Amount','Customer Mobile','Person Name','Person Mobile','Mut. Appl. No.','Case No.','Investigation Date','(ROR) No.','Mousa No.','Date','Description'],
  db.money.map(x=>[x.id,x.type,x.jobRecordNo||'',x.category,x.amount,x.customerMobile||'',x.personName||'',x.personMobile||'',x.mutationApplicationNo||'',x.caseNo||'',x.investigationDate||'',x.rorNo||'',x.mousaNo||'',x.date,x.description]));
 $('workCsvBtn').onclick=()=>downloadCsv('Job Details.csv',
- ['Job Record No.','Customer Mobile (Customer ID)','Customer Name','Job Category','Mut. Appl. No.','Case No.','Investigation Date','(ROR) No.','Mousa No.','Status','Job Description','Payment Person Name','Person Mobile','Purposes','Contact Amount','Received Date','EIP','1st Amount','2nd Amount','3rd Amount','4th Amount','Final Amount','Datelines','Handover','Total Paying Amount','Reminder'],
- db.works.map(x=>[x.recordNo||'',x.id,x.customer,x.category||'',x.mutationApplicationNo||'',x.caseNo||'',x.investigationDate||'',x.rorNo||'',x.mousaNo||'',x.status,x.description,x.paymentPersonName||'',x.paymentPersonMobile||'',x.purposes||'',x.contactAmount??'',x.received,x.eip||'',x.amount??'',x.amount2??'',x.amount3??'',x.amount4??'',x.amount5??'',x.deadline,x.handover,x.totalPayingAmount??'',x.reminder?'Yes':'No']));
+ ['Job Record No.','Customer Mobile (Customer ID)','Customer Name','Job Category','Mut. Appl. No.','Case No.','Investigation Date','(ROR) No.','Mousa No.','Status','Job Description','Payment Person Name','Person Mobile','Purposes','Contact Amount','EIP','1st Pay Date','1st Amount','2nd Pay Date','2nd Amount','3rd Pay Date','3rd Amount','4th Pay Date','4th Amount','Final Pay Date','Final Amount','Datelines','Handover','Total Paying Amount','Reminder'],
+ db.works.map(x=>[x.recordNo||'',x.id,x.customer,x.category||'',x.mutationApplicationNo||'',x.caseNo||'',x.investigationDate||'',x.rorNo||'',x.mousaNo||'',x.status,x.description,x.paymentPersonName||'',x.paymentPersonMobile||'',x.purposes||'',x.contactAmount??'',x.eip||'',x.paymentDate1||x.received||'',x.amount??'',x.paymentDate2||'',x.amount2??'',x.paymentDate3||'',x.amount3??'',x.paymentDate4||'',x.amount4??'',x.paymentDate5||'',x.amount5??'',x.deadline,x.handover,x.totalPayingAmount??'',x.reminder?'Yes':'No']));
 
 function closeMenu(){ $('sideMenu').classList.remove('open');$('menuOverlay').classList.remove('open');$('sideMenu').setAttribute('aria-hidden','true');$('menuOpen').setAttribute('aria-expanded','false') }
 function openMenu(){ $('sideMenu').classList.add('open');$('menuOverlay').classList.add('open');$('sideMenu').setAttribute('aria-hidden','false');$('menuOpen').setAttribute('aria-expanded','true') }
