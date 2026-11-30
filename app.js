@@ -185,7 +185,7 @@ function render(){
    'Total Paying Amount: '+(total!==''?money(total):'—'),
    'Payment Date: '+esc(x.date||'—')
   ].join('<br>');
-  return item('<span class="'+(x.type==='Income'?'good':'bad')+'">'+esc(x.type)+'- '+money(x.amount)+'</span>',detail,x.id.startsWith('JOBINC-')?'':act('medit',x.id,'Edit')+act('mdel',x.id,'Delete','danger'));
+  return item('<span class="'+(x.type==='Income'?'good':'bad')+'">'+esc(x.type)+'- '+money(x.amount)+'/-</span>',detail,x.id.startsWith('JOBINC-')?'':act('medit',x.id,'Edit')+act('mdel',x.id,'Delete','danger'));
  }).join(''):'<div class="empty">No transactions yet.</div>';
  $('workList').innerHTML=db.works.slice().reverse().map(w=>item(esc(w.recordNo)+' · '+esc(formatMobile(w.id))+' · '+esc(w.customer),'Job: '+esc(w.description)+' · Deadline '+esc(w.deadline)+' · Handover '+esc(w.handover||'—')+' · <b>'+esc(status(w))+'</b>',act('wedit',w.recordNo,'Edit')+act('wdel',w.recordNo,'Delete','danger'))).join('')||'<div class="empty">No job records yet.</div>';
  const selectedReminders=db.works.filter(w=>w.reminder===true).slice().sort((a,b)=>String(a.deadline||'').localeCompare(String(b.deadline||'')));
