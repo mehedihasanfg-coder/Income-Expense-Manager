@@ -238,9 +238,9 @@ input[type="date"]{display:block;width:100%;min-width:0;max-width:100%;box-sizin
 <div class="field"><label>EIP</label><select id="wEip"><option value="">Select</option><option>1st Pay</option><option>2nd Pay</option><option>3rd Pay</option><option>4th Pay</option><option>Final Pay</option></select></div>
 <div class="field"><label>Contact Amount</label><input id="wContactAmount" class="job-money" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"></div>
 <div class="field full"><div id="wExtraPaymentFields" hidden></div></div>
-<div class="field" hidden><label>Datelines</label><input id="wDeadline" type="date"></div>
+
 <div class="field" hidden><label>Handover</label><input id="wHandover" type="date"></div>
-<div class="field full" id="wTotalPayingField"><label>Total Paying Amount</label><input id="wTotalPayingAmount" class="job-money" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" readonly></div>
+<div class="field full" id="wTotalPayingField"><label>Total Paying Amount</label><input id="wTotalPayingAmount" class="job-money" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" readonly></div><div class="field full"><label>Deadline Date</label><input id="wDeadline" type="date" required></div>
 <div class="field full"><label style="display:flex;align-items:center;gap:9px;font-size:14px"><input id="wReminder" type="checkbox" style="width:18px;height:18px"> Enable Reminder for this Job</label></div>
 </div><div class="actions"><button class="btn" type="submit">Save Job</button><button class="btn secondary" type="button" id="workClear">Clear</button></div></form><div class="actions"><button class="btn secondary" type="button" id="workCsvBtn">Download Job Details.csv</button></div></div>
 <div id="customerRequiredModal" class="pin-overlay" hidden><div class="pin-dialog"><p>First Fill the Customers!</p><div class="pin-actions"><button class="pin-unlock" type="button" id="customerRequiredOk">OK</button></div></div></div>
