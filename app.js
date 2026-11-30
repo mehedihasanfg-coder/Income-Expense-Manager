@@ -234,7 +234,8 @@ function findMoneyCustomer(){
  $('mJobPicker').hidden=!jobs.length;
  $('mJobWorkspace').hidden=true;
  if(!jobs.length){$('mSearchMessage').textContent='Customer found, but no job records are saved for this customer yet.';return}
- $('mJobSelect').innerHTML='<option value="">Select Job Record</option>'+jobs.map(w=>'<option value="'+esc(w.recordNo)+'">'+esc(w.recordNo)+' · '+esc(w.category||'')+' · '+esc(w.description||'')+'</option>').join('');
+ $('mTypeCard').hidden=false;
+ $('mJobSelect').innerHTML='<option value="">Select Job Record</option>'+jobs.map(w=>'<option value="'+esc(w.recordNo)+'">'+esc(w.recordNo)+'-'+esc(w.category||'')+'</option>').join('');
 }
 $('mSearchBtn').onclick=findMoneyCustomer;
 $('mSearchMobile').addEventListener('input',e=>{e.target.value=formatMobile(e.target.value)});
