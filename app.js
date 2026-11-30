@@ -20,7 +20,7 @@ function load(){
    }
    const stage=w.eip||'1st Pay',legacyNo=stage==='2nd Pay'?2:stage==='3rd Pay'?3:stage==='4th Pay'?4:stage==='Final Pay'?5:1;
    const amounts=[w.amount??'',w.amount2??'',w.amount3??'',w.amount4??'',w.amount5??''];
-   if(w.paymentSchema!==2){amounts.fill('');amounts[legacyNo-1]=w.amount??'';}
+   if((w.paymentSchema||0)<2){amounts.fill('');amounts[legacyNo-1]=w.amount??'';}
    const dates=[w.paymentDate1||w.received||'',w.paymentDate2||'',w.paymentDate3||'',w.paymentDate4||'',w.paymentDate5||''];
    const total=amounts.reduce((sum,v)=>sum+(Number(v)||0),0);
    let recordNo=w.recordNo;
