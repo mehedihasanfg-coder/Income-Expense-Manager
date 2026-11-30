@@ -258,7 +258,7 @@ function showMoneyJob(){
  $('mMutationIncome').value=money(paid);
  const totalExpense=expenses.reduce((s,x)=>s+(Number(x.amount)||0),0);
  $('mJobExpenseList').innerHTML=expenses.length?expenses.slice().reverse().map(x=>item(money(x.amount)+' · '+esc(x.category||'Expense'),esc(x.personName||'')+' ('+esc(x.personMobile||'')+') · '+esc(x.date||'')+' · '+esc(x.description||''),act('medit',x.id,'Edit')+act('mdel',x.id,'Delete','danger'))).join(''):'<div class="empty">No expenses saved for this job.</div>';
- $('mJobExpenseList').insertAdjacentHTML('beforeend','<div class="customer-result"><strong>Total Job Expenses: '+money(totalExpense)+'</strong><br><strong>Job Balance: '+money(paid-totalExpense)+'</strong></div>');
+ $('mJobExpenseList').insertAdjacentHTML('beforeend','<div class="customer-result"><strong>Total Job Expenses: '+money(totalExpense)+'</strong><br><strong>Job Balance: '+money(Math.max(0,Number(w.totalPayingAmount||0)-totalExpense))+'</strong></div>');
  $('mCategory').value=w.category||'';updateMoneyCategoryFields();
 }
 $('mJobSelect').onchange=showMoneyJob;
