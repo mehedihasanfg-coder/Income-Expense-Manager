@@ -240,18 +240,21 @@ $('mSearchBtn').onclick=findMoneyCustomer;
 $('mSearchMobile').addEventListener('input',e=>{e.target.value=formatMobile(e.target.value)});
 $('mSearchMobile').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();findMoneyCustomer()}};
 function updateMoneyTypeFields(){const type=$('mType').value,w=db.works.find(w=>w.recordNo===activeMoneyJob),hasJob=!!w;$('mIncomeCard').hidden=!(hasJob&&w.incomeEnabled!==false&&type==='Income');$('mExpenseListCard').hidden=!(hasJob&&w.expenseEnabled!==false&&type==='Expense');$('mExpenseCard').hidden=!(hasJob&&w.expenseEnabled!==false&&type==='Expense');}
-$('mType').onchange=updateMoneyTypeFields;
+$('mType').onchange=()=>{updateMoneyTypeFields();showMoneyJob()};
 function showMoneyJob(){
  const no=$('mJobSelect').value,w=db.works.find(x=>x.recordNo===no);
  activeMoneyJob=no;
  if(!w){$('mJobWorkspace').hidden=true;return}
  $('mJobWorkspace').hidden=false;updateMoneyTypeFields();
  const paid=Number(w.totalPayingAmount)||0,contact=Number(w.contactAmount)||0;
- $('mJobDetails').innerHTML='<strong>'+esc(w.recordNo)+' · '+esc(w.category||'')+'</strong><div class="meta">Customer: '+esc(w.customer)+' ('+esc(formatMobile(w.id))+')<br>Job Description: '+esc(w.description||'—')+'<br>Status: '+esc(w.status||'—')+'<br>Contact Amount: '+money(contact)+'</div>';
+ const expenses=db.money.filter(x=>x.type==='Expense'&&x.jobRecordNo===no);
+ if($('mType').value==='Expense'){
+  const expenseInfo=expenses.length?expenses.slice().reverse().map((x,i)=>'<div class="customer-result" style="margin-top:10px"><strong>Expense '+(expenses.length-i)+': '+money(x.amount)+'/-</strong><div class="meta">Customer: '+esc(w.customer||'—')+' &amp; '+esc(formatMobile(w.id))+'<br>Mut. Appl. No.: '+esc(x.mutationApplicationNo||w.mutationApplicationNo||'—')+' &nbsp; | &nbsp; Mousa No.: '+esc(x.mousaNo||w.mousaNo||'—')+'<br>Payment Person Name: '+esc(x.personName||w.paymentPersonName||'—')+'<br>Purposes: '+esc(w.purposes||'—')+'<br>Job Description: '+esc(w.description||x.description||'—')+'<br>Total Paying Amount: '+money(w.totalPayingAmount||0)+'<br>Payment Date: '+esc(x.date||'—')+'</div></div>').join(''):'<div class="empty">No expense entries saved for this job.</div>';
+  $('mJobDetails').innerHTML='<strong>'+esc(w.recordNo)+' · '+esc(w.category||'')+'</strong>'+expenseInfo;
+ }else{$('mJobDetails').innerHTML='<strong>'+esc(w.recordNo)+' · '+esc(w.category||'')+'</strong><div class="meta">Customer: '+esc(w.customer)+' ('+esc(formatMobile(w.id))+')<br>Job Description: '+esc(w.description||'—')+'<br>Status: '+esc(w.status||'—')+'<br>Contact Amount: '+money(contact)+'</div>'}
  const parts=[['1st Pay',w.amount],['2nd Pay',w.amount2],['3rd Pay',w.amount3],['4th Pay',w.amount4],['Final Pay',w.amount5]].map(([label,v])=>Number(v)>0?(label+': '+money(v)):null).filter(Boolean);
  $('mIncomeDetails').innerHTML='<strong>Total Job Income: '+money(paid)+'</strong><div class="meta">Payment stage: '+esc(w.eip||'—')+'<br>Received Date: '+esc(w.received||'—')+'<br>Payment entries: '+(parts.length?parts.map(esc).join(' · '):'No payment received yet')+'</div>';
  $('mMutationIncome').value=money(paid);
- const expenses=db.money.filter(x=>x.type==='Expense'&&x.jobRecordNo===no);
  const totalExpense=expenses.reduce((s,x)=>s+(Number(x.amount)||0),0);
  $('mJobExpenseList').innerHTML=expenses.length?expenses.slice().reverse().map(x=>item(money(x.amount)+' · '+esc(x.category||'Expense'),esc(x.personName||'')+' ('+esc(x.personMobile||'')+') · '+esc(x.date||'')+' · '+esc(x.description||''),act('medit',x.id,'Edit')+act('mdel',x.id,'Delete','danger'))).join(''):'<div class="empty">No expenses saved for this job.</div>';
  $('mJobExpenseList').insertAdjacentHTML('beforeend','<div class="customer-result"><strong>Total Job Expenses: '+money(totalExpense)+'</strong><br><strong>Job Balance: '+money(paid-totalExpense)+'</strong></div>');
