@@ -9,7 +9,7 @@ let db=load();
 function load(){
  try{
   const x=JSON.parse(localStorage.getItem('iem-db')||'{}');
-  const data=Object.assign({customers:[],money:[],works:[]},x);
+  const data=Object.assign({customers:[],money:[],works:[],jobSerials:{income:0,expense:0}},x);
   data.customers=data.customers.map(c=>({...c,mobile:formatMobile(c.mobile)}));
   data.money=(data.money||[]).map(x=>({...x,customerMobile:x.customerMobile||'',personName:x.personName||'',personMobile:x.personMobile||'',jobRecordNo:x.jobRecordNo||'',mutationApplicationNo:x.mutationApplicationNo||'',rorNo:x.rorNo||'',mousaNo:x.mousaNo||'',caseNo:x.caseNo||'',investigationDate:x.investigationDate||''}));
   const usedRecordNos=new Set();let jobSeq=0;
@@ -63,6 +63,29 @@ function paymentInput(id){
 }
 ['wContactAmount'].forEach(paymentInput);
 $('wPaymentPersonMobile').addEventListener('input',e=>{e.target.value=formatMobile(e.target.value)});
+function nextJobRecordNo(type,excludeNo=''){
+ const key=type==='Income'?'income':'expense',prefix=type==='Income'?'JOB-INC-':'JOB-EXP-';
+ const existing=db.works.filter(w=>w.recordNo!==excludeNo).map(w=>String(w.recordNo||'').match(/^JOB-(?:INC|EXP)-(\\d{2})$/)).filter(Boolean).map(m=>Number(m[1]));
+ const current=Math.max(Number(db.jobSerials?.[key]||0),...existing,0);
+ if(current>=99){alert('The two-digit '+type+' Job Record No. limit (99) has been reached.');return ''}
+ const next=current+1;db.jobSerials=db.jobSerials||{income:0,expense:0};db.jobSerials[key]=next;
+ return prefix+String(next).padStart(2,'0');
+}
+function syncJobRecordNo(){
+ if($('workEdit').value){
+  const old=db.works.find(w=>w.recordNo===$('workEdit').value);
+  if(old){const type=$('wIncomeEnabled').checked?'Income':$('wExpenseEnabled').checked?'Expense':'';
+   const expected=type==='Income'?'JOB-INC-':type==='Expense'?'JOB-EXP-':'';
+   if(expected&&!String(old.recordNo||'').startsWith(expected))$('wRecordNo').value=nextJobRecordNo(type,old.recordNo);
+   else $('wRecordNo').value=old.recordNo;
+  }
+ }else{
+  const type=$('wIncomeEnabled').checked?'Income':$('wExpenseEnabled').checked?'Expense':'';
+  const prefix=type==='Income'?'JOB-INC-':type==='Expense'?'JOB-EXP-':'';
+  if(type&&!String($('wRecordNo').value||'').startsWith(prefix))$('wRecordNo').value=nextJobRecordNo(type);
+  if(!type)$('wRecordNo').value='';
+ }
+}
 function updateJobTransactionLocks(changed){
  const income=$('wIncomeEnabled'),expense=$('wExpenseEnabled');
  if(changed==='expense'&&expense.checked){income.checked=false;income.disabled=true;expense.disabled=false}
@@ -73,8 +96,8 @@ function updateJobTransactionLocks(changed){
  // Contact Amount is always entered manually; only Expense mode locks it.
  $('wContactAmount').readOnly=expense.checked;
 }
-$('wIncomeEnabled').addEventListener('change',()=>updateJobTransactionLocks('income'));
-$('wExpenseEnabled').addEventListener('change',()=>updateJobTransactionLocks('expense'));
+$('wIncomeEnabled').addEventListener('change',()=>{updateJobTransactionLocks('income');syncJobRecordNo()});
+$('wExpenseEnabled').addEventListener('change',()=>{updateJobTransactionLocks('expense');syncJobRecordNo()});
 function updatePaymentFields(){
  const stage=$('wEip').value;
  const count=stage==='1st Pay'?1:stage==='2nd Pay'?2:stage==='3rd Pay'?3:stage==='4th Pay'?4:stage==='Final Pay'?5:0;
@@ -141,13 +164,29 @@ function render(){
  const rem=reminders();
  const cs=db.customers;
  $('customerList').innerHTML=cs.length?cs.map(c=>item(esc(c.name)+' · '+esc(c.mobile),'Qut.: '+esc(c.qty||'—'),act('cedit',digits(c.mobile),'Edit')+act('cdel',digits(c.mobile),'Delete','danger'))).join(''):'<div class="empty">No customer records yet.</div>';
- const jobIncome=db.works.filter(w=>w.incomeEnabled!==false).flatMap(w=>{
- const mobile=digits(w.id), stages=[['1st Pay',w.amount,w.paymentDate1],['2nd Pay',w.amount2,w.paymentDate2],['3rd Pay',w.amount3,w.paymentDate3],['4th Pay',w.amount4,w.paymentDate4],['Final Pay',w.amount5,w.paymentDate5]];
- return stages.filter(([,v])=>Number(v)>0).map(([stage,v,date],i)=>({id:'JOBINC-'+w.recordNo+'-'+i,type:'Income',amount:Number(v),category:w.category||'Job Payment',jobRecordNo:w.recordNo,customerMobile:mobile,date:date||(i===0?w.received||'':''),description:stage+' · '+(w.description||'')}));
+ const jobIncome=db.works.filter(w=>w.incomeEnabled===true).flatMap(w=>{
+ const stages=[['1st Pay',w.amount,w.paymentDate1],['2nd Pay',w.amount2,w.paymentDate2],['3rd Pay',w.amount3,w.paymentDate3],['4th Pay',w.amount4,w.paymentDate4],['Final Pay',w.amount5,w.paymentDate5]];
+ return stages.filter(([,v])=>Number(v)>0).map(([stage,v,date],i)=>({id:'JOBINC-'+w.recordNo+'-'+i,type:'Income',amount:Number(v),category:w.category||'Job Payment',jobRecordNo:w.recordNo,customerMobile:digits(w.id),date:date||(i===0?w.received||'':''),description:stage+' · '+(w.description||''),_job:w}));
 });
  const allMoney=[...db.money,...jobIncome];
  const mf=$('moneyFilter').value,ms=allMoney.filter(x=>(mf==='All'||x.type===mf)&&(!activeMoneyMobile||digits(x.customerMobile)===activeMoneyMobile)).slice().reverse();
- $('moneyList').innerHTML=ms.length?ms.map(x=>{const extra=(x.jobRecordNo?' · Job '+esc(x.jobRecordNo):'')+(x.customerMobile?' · '+esc(x.customerMobile):'')+(x.personName?' · '+esc(x.personName):'')+(x.personMobile?' ('+esc(x.personMobile)+')':'')+(x.caseNo?' · Case '+esc(x.caseNo):'');return item('<span class="'+(x.type==='Income'?'good':'bad')+'">'+esc(x.type)+'</span> · '+money(x.amount),esc(x.category)+extra+' · '+esc(x.date||'—')+' · '+esc(x.description||''),x.id.startsWith('JOBINC-')?'':act('medit',x.id,'Edit')+act('mdel',x.id,'Delete','danger'))}).join(''):'<div class="empty">No transactions yet.</div>';
+ $('moneyList').innerHTML=ms.length?ms.map(x=>{
+  const w=db.works.find(j=>j.recordNo===x.jobRecordNo)||x._job||{};
+  const customer=w.customer||customerName(x.customerMobile)||'—',mobile=x.customerMobile||w.id||'';
+  const mutation=w.mutationApplicationNo||x.mutationApplicationNo||'',mousa=w.mousaNo||x.mousaNo||'';
+  const person=w.paymentPersonName||x.personName||'—',purposes=w.purposes||'—';
+  const description=w.description||x.description||'—',total=w.totalPayingAmount??'';
+  const detail=[
+   'Customer: '+esc(customer)+' &amp; '+esc(formatMobile(mobile)),
+   'Mut. Appl. No.: '+esc(mutation||'—')+' &nbsp; | &nbsp; Mousa No.: '+esc(mousa||'—'),
+   'Payment Person Name: '+esc(person),
+   'Purposes: '+esc(purposes),
+   'Job Description: '+esc(description),
+   'Total Paying Amount: '+(total!==''?money(total):'—'),
+   'Payment Date: '+esc(x.date||'—')
+  ].join('<br>');
+  return item('<span class="'+(x.type==='Income'?'good':'bad')+'">'+esc(x.type)+'- '+money(x.amount)+'</span>',detail,x.id.startsWith('JOBINC-')?'':act('medit',x.id,'Edit')+act('mdel',x.id,'Delete','danger'));
+ }).join(''):'<div class="empty">No transactions yet.</div>';
  $('workList').innerHTML=db.works.slice().reverse().map(w=>item(esc(w.recordNo)+' · '+esc(formatMobile(w.id))+' · '+esc(w.customer),'Job: '+esc(w.description)+' · Deadline '+esc(w.deadline)+' · Handover '+esc(w.handover||'—')+' · <b>'+esc(status(w))+'</b>',act('wedit',w.recordNo,'Edit')+act('wdel',w.recordNo,'Delete','danger'))).join('')||'<div class="empty">No job records yet.</div>';
  const selectedReminders=db.works.filter(w=>w.reminder===true).slice().sort((a,b)=>String(a.deadline||'').localeCompare(String(b.deadline||'')));
  $('reminderList').innerHTML=selectedReminders.length?selectedReminders.map(w=>item(esc(w.recordNo)+' · '+esc(w.customer)+' · '+esc(formatMobile(w.id)), 'Deadline: '+esc(w.deadline||'—')+' · Receive: '+esc(w.received||'—')+' · Status: '+esc(status(w))+' · '+esc(w.description||''),act('wedit',w.recordNo,'Open job'))).join(''):'<div class="empty">None of them files are Reminder!</div>';
@@ -239,7 +278,7 @@ $('wId').onchange=()=>{
  const c=db.customers.find(x=>digits(x.mobile)===digits($('wId').value));
  if(!c){$('wCustomer').value='';$('wQty').value='';$('customerRequiredModal').hidden=false;return}
  $('wCustomer').value=c.name||'';$('wQty').value=c.qty||'';
- if(!$('workEdit').value)$('wRecordNo').value=$('wId').value?uid('JOB'):'';
+ if(!$('workEdit').value)$('wRecordNo').value='';
 };
 $('customerRequiredOk').onclick=()=>{$('customerRequiredModal').hidden=true;showPage('customers')};
 $('workForm').onsubmit=e=>{
@@ -250,12 +289,19 @@ $('workForm').onsubmit=e=>{
  const total=payments.reduce((sum,v)=>sum+(Number(v)||0),0);
  const category=$('wCategory').value;
  const existingJob=db.works.find(x=>x.recordNo===($('workEdit').value||$('wRecordNo').value));
- const w={recordNo:$('workEdit').value||$('wRecordNo').value||uid('JOB'),paymentSchema:3,id,customer,qty:$('wQty').value,incomeEnabled:$('wIncomeEnabled').checked,expenseEnabled:$('wExpenseEnabled').checked,paymentPersonName:$('wPaymentPersonName').value.trim(),paymentPersonMobile:digits($('wPaymentPersonMobile').value),purposes:$('wPurposes').value.trim(),category,mutationApplicationNo:category==='Mutation'?$('wMutationNo').value.trim():'',caseNo:['Section (144/145)','Section (150)','S.F Files'].includes(category)?$('wCaseNo').value.trim():'',investigationDate:['Section (144/145)','Section (150)','S.F Files'].includes(category)?$('wInvestigationDate').value:'',rorNo:['CP (ROR)','Draft (ROR)','Search (ROR)','Corr. (ROR)'].includes(category)?$('wRorNo').value.trim():'',mousaNo:category==='Mutation'?$('wMutationMousaNo').value.trim():(['CP (ROR)','Draft (ROR)','Search (ROR)','Corr. (ROR)'].includes(category)?$('wMousaNo').value.trim():''),description:$('wDescription').value.trim(),contactAmount:amountNumber($('wContactAmount').value),received:paymentDates[0],eip:$('wEip').value,paymentDate1:paymentDates[0],paymentDate2:paymentDates[1],paymentDate3:paymentDates[2],paymentDate4:paymentDates[3],paymentDate5:paymentDates[4],amount:payments[0],amount2:payments[1],amount3:payments[2],amount4:payments[3],amount5:payments[4],deadline:existingJob?existingJob.deadline: '',handover:existingJob?existingJob.handover: '',totalPayingAmount:total,status:$('wStatus').value,reminder:$('wReminder').checked};
+ const selectedType=$('wIncomeEnabled').checked?'Income':$('wExpenseEnabled').checked?'Expense':'';
+ if(!selectedType){alert('Select either Income or Expense for this Job Record.');return}
+ if($('wIncomeEnabled').checked&&$('wExpenseEnabled').checked){alert('Select either Income or Expense, not both.');return}
+ if(!$('wRecordNo').value)syncJobRecordNo();
+ if(!$('wRecordNo').value)return;
+ const w={recordNo:$('wRecordNo').value,paymentSchema:3,id,customer,qty:$('wQty').value,incomeEnabled:$('wIncomeEnabled').checked,expenseEnabled:$('wExpenseEnabled').checked,paymentPersonName:$('wPaymentPersonName').value.trim(),paymentPersonMobile:digits($('wPaymentPersonMobile').value),purposes:$('wPurposes').value.trim(),category,mutationApplicationNo:category==='Mutation'?$('wMutationNo').value.trim():'',caseNo:['Section (144/145)','Section (150)','S.F Files'].includes(category)?$('wCaseNo').value.trim():'',investigationDate:['Section (144/145)','Section (150)','S.F Files'].includes(category)?$('wInvestigationDate').value:'',rorNo:['CP (ROR)','Draft (ROR)','Search (ROR)','Corr. (ROR)'].includes(category)?$('wRorNo').value.trim():'',mousaNo:category==='Mutation'?$('wMutationMousaNo').value.trim():(['CP (ROR)','Draft (ROR)','Search (ROR)','Corr. (ROR)'].includes(category)?$('wMousaNo').value.trim():''),description:$('wDescription').value.trim(),contactAmount:amountNumber($('wContactAmount').value),received:paymentDates[0],eip:$('wEip').value,paymentDate1:paymentDates[0],paymentDate2:paymentDates[1],paymentDate3:paymentDates[2],paymentDate4:paymentDates[3],paymentDate5:paymentDates[4],amount:payments[0],amount2:payments[1],amount3:payments[2],amount4:payments[3],amount5:payments[4],deadline:existingJob?existingJob.deadline: '',handover:existingJob?existingJob.handover: '',totalPayingAmount:total,status:$('wStatus').value,reminder:$('wReminder').checked};
  if(!w.description){alert('Enter Job Description.');return}
  if(w.paymentPersonMobile&&!validMobile(w.paymentPersonMobile)){alert('Person Mobile must be 01 followed by 9 digits.');$('wPaymentPersonMobile').focus();return}
  if(w.expenseEnabled&&w.incomeEnabled){alert('Select either Income or Expense for this Job Record, not both.');return}
  $('wRecordNo').value=w.recordNo;
- const i=db.works.findIndex(x=>x.recordNo===w.recordNo);if(i<0)db.works.push(w);else db.works[i]=w;
+ const oldRecordNo=$('workEdit').value;
+ const i=db.works.findIndex(x=>x.recordNo===oldRecordNo||x.recordNo===w.recordNo);if(i<0)db.works.push(w);else db.works[i]=w;
+ if(oldRecordNo&&oldRecordNo!==w.recordNo)db.money=db.money.map(x=>x.jobRecordNo===oldRecordNo?{...x,jobRecordNo:w.recordNo}:x);
  clearForm($('workForm'),'workEdit');$('wRecordNo').value=w.recordNo;updateJobTransactionLocks();updateJobCategoryFields();updatePaymentFields();updatePaymentTotal();refreshJobOptions();save();
 };
 $('workClear').onclick=()=>{clearForm($('workForm'),'workEdit');$('wRecordNo').value='';$('wReminder').checked=false;$('wIncomeEnabled').checked=false;$('wExpenseEnabled').checked=false;updateJobTransactionLocks();updateJobCategoryFields();updatePaymentFields();updatePaymentTotal();refreshJobOptions()};
