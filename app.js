@@ -70,6 +70,8 @@ function updateJobTransactionLocks(changed){
  else if(!income.checked&&!expense.checked){income.disabled=false;expense.disabled=false}
  else if(expense.checked){income.disabled=true;expense.disabled=false}
  else if(income.checked){expense.disabled=true;income.disabled=false}
+ // Contact Amount is always entered manually; only Expense mode locks it.
+ $('wContactAmount').readOnly=expense.checked;
 }
 $('wIncomeEnabled').addEventListener('change',()=>updateJobTransactionLocks('income'));
 $('wExpenseEnabled').addEventListener('change',()=>updateJobTransactionLocks('expense'));
