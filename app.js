@@ -51,7 +51,7 @@ function formatTaka(value){
  return grouped+(decimal!==undefined?'.'+decimal:'')+'/- ৳';
 }
 function updatePaymentTotal(){
- const total=[1,2,3,4,5].reduce((sum,n)=>sum+(Number(amountNumber($(n===1?'wAmount':'wAmount'+n).value))||0),0);
+ const total=[1,2,3,4,5].reduce((sum,n)=>sum+(Number(amountNumber($('wAmount'+n).value))||0),0);
  const formatted=total?formatTaka(total):'';
  $('wTotalPayingAmount').value=formatted;$('wMutationTotal').value=formatted;
 }
@@ -339,5 +339,5 @@ $('exportBtn').onclick=()=>{const a=document.createElement('a'),blob=new Blob([J
 $('importFile').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;const x=JSON.parse(await f.text());if(!Array.isArray(x.customers)||!Array.isArray(x.money)||!Array.isArray(x.works))throw Error();if(confirm('Replace current records with this backup?')){db=x;save();alert('Backup restored.')}}catch{alert('Invalid backup file.')}e.target.value=''};
 $('clearAll').onclick=()=>{if(confirm('Permanently delete all records stored in this browser?')){db={customers:[],money:[],works:[]};save()}};
 $('notifyBtn').onclick=async()=>{if(!('Notification'in window)){alert('Notifications are not supported by this browser.');return}const p=await Notification.requestPermission();alert(p==='granted'?'Browser notifications enabled. Open the app to review reminders.':'Notification permission was not granted.')};
-$('mDate').value=$('wReceived').value=today();updateMoneyCategoryFields();refreshJobOptions();updateJobCategoryFields();updatePaymentFields();updatePaymentTotal();render();
+$('mDate').value=today();updateMoneyCategoryFields();refreshJobOptions();updateJobCategoryFields();updatePaymentFields();updatePaymentTotal();render();
 })();
