@@ -65,7 +65,7 @@ function paymentInput(id){
 $('wPaymentPersonMobile').addEventListener('input',e=>{e.target.value=formatMobile(e.target.value)});
 function nextJobRecordNo(type,excludeNo=''){
  const key=type==='Income'?'income':'expense',prefix=type==='Income'?'JOB-INC-':'JOB-EXP-';
- const existing=db.works.filter(w=>w.recordNo!==excludeNo).map(w=>String(w.recordNo||'').match(/^JOB-(?:INC|EXP)-(\\d{2})$/)).filter(Boolean).map(m=>Number(m[1]));
+ const existing=db.works.filter(w=>w.recordNo!==excludeNo).map(w=>String(w.recordNo||'').match(/^JOB-(?:INC|EXP)-(\d{2})$/)).filter(Boolean).map(m=>Number(m[1]));
  const current=Math.max(Number(db.jobSerials?.[key]||0),...existing,0);
  if(current>=99){alert('The two-digit '+type+' Job Record No. limit (99) has been reached.');return ''}
  const next=current+1;db.jobSerials=db.jobSerials||{income:0,expense:0};db.jobSerials[key]=next;
